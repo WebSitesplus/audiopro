@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AudioPro Store - Premium Car Audio</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;500;800;900&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #050505;
+            color: #ffffff;
+            overflow: hidden; /* Evitar scroll, experiencia tipo App */
+        }
+
+        #webgl-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            opacity: 0.7;
+        }
+
+        .glass-panel {
+            background: rgba(10, 10, 10, 0.6);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .product-anim-enter {
+            animation: slideUpFade 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @keyframes slideUpFade {
+            0% { opacity: 0; transform: translateY(40px) scale(0.95); filter: blur(10px); }
+            100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+        }
+
+        @keyframes float {
+            0% { transform: translateY(0px) rotateZ(0deg); }
+            50% { transform: translateY(-15px) rotateZ(2deg); }
+            100% { transform: translateY(0px) rotateZ(0deg); }
+        }
+
+        .floating-svg {
+            animation: float 6s ease-in-out infinite;
+            filter: drop-shadow(0 20px 30px rgba(0,0,0,0.8));
+        }
+
+        /* Botón animado de compra */
+        .btn-glow {
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+        .btn-glow::before {
+            content: '';
+            position: absolute;
+            top: 0; left: -100%;
+            width: 100%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+            transition: all 0.5s ease;
+        }
+        .btn-glow:hover::before {
+            left: 100%;
+        }
+    </style>
+</head>
+<body class="flex flex-col md:flex-row w-full h-screen relative">
+
+    <canvas id="webgl-canvas"></canvas>
+
+    <!-- Navbar Móvil -->
+    <div class="md:hidden z-20 glass-panel p-4 flex justify-between items-center w-full absolute top-0">
+        <h1 class="text-xl font-black flex items-center gap-2">
+            <i class="ph-fill ph-waveform text-cyan-400 text-2xl"></i>
+            AUDIO<span class="text-cyan-400">PRO</span>
+        </h1>
+        <button class="p-2 bg-white/10 rounded-full"><i class="ph ph-shopping-cart text-xl"></i></button>
+    </div>
+
+    <!-- Sidebar Desktop -->
+    <nav class="hidden md:flex flex-col justify-between w-24 h-full glass-panel z-20 py-8 items-center border-r border-white/5">
+        <div class="text-xl font-black rotate-[-90deg] whitespace-nowrap mt-12 tracking-[0.3em] text-white/40">
+            AUDIO<span class="text-cyan-400">PRO</span>
+        </div>
+        
+        <div class="flex flex-col gap-6" id="nav-dots">
+            <!-- Puntos de navegación inyectados por JS -->
+        </div>
+
+        <button class="p-3 bg-white/5 hover:bg-white/20 rounded-xl transition-colors">
+            <i class="ph ph-shopping-cart text-2xl"></i>
+        </button>
+    </nav>
+
+    <!-- Contenido Principal -->
+    <main class="flex-1 flex flex-col md:flex-row z-10 w-full h-full pt-16 md:pt-0">
+        
+        <!-- Área Visual (SVG) -->
+        <section class="w-full md:w-1/2 h-[40%] md:h-full flex items-center justify-center p-4 md:p-8 relative">
+            <div id="tech-badge" class="absolute top-2 left-4 md:top-8 md:left-8 text-[9px] md:text-[10px] uppercase tracking-widest text-white/50 border border-white/10 px-3 py-1.5 md:px-4 md:py-2 rounded-full glass-panel flex items-center gap-2 transition-all">
+                <i class="ph ph-cpu text-cyan-400"></i>
+                <span id="product-tech">WebGL / KTX2 Ready</span>
+            </div>
+            
+            <div id="svg-container" class="w-full max-w-[280px] sm:max-w-[320px] md:max-w-[400px] floating-svg transition-all duration-500">
+                <!-- SVG Inyectado por JS -->
+            </div>
+        </section>
+
+        <!-- Área de Información -->
+        <section class="w-full md:w-1/2 h-[60%] md:h-full flex flex-col justify-center p-6 pb-24 md:pb-16 md:p-16 glass-panel relative overflow-y-auto md:overflow-hidden">
+            <div class="absolute inset-0 bg-gradient-to-t md:bg-gradient-to-l from-black/90 md:from-transparent to-black/80 md:to-black/80 z-0 pointer-events-none"></div>
+            
+            <div class="relative z-10 product-anim-enter flex flex-col h-full justify-center" id="info-container">
+                <h3 id="product-category" class="text-cyan-400 font-bold tracking-widest text-xs md:text-sm mb-1 md:mb-2 uppercase">Categoría</h3>
+                <h2 id="product-name" class="text-3xl sm:text-4xl md:text-6xl font-black mb-3 md:mb-6 leading-none">Nombre Producto</h2>
+                
+                <p id="product-desc" class="text-white/60 text-sm md:text-lg mb-4 md:mb-8 max-w-md leading-relaxed">
+                    Descripción del producto.
+                </p>
+
+                <div class="grid grid-cols-2 gap-2 md:gap-3 mb-6 md:mb-10 max-w-md" id="product-specs">
+                    <!-- Especificaciones inyectadas -->
+                </div>
+
+                <div class="flex items-center justify-between md:justify-start gap-4 md:gap-10 mt-auto md:mt-0">
+                    <div id="product-price" class="text-3xl sm:text-4xl md:text-5xl font-black bg-clip-text text-transparent bg-gradient-to-r from-white to-gray-400 whitespace-nowrap">
+                        B/. 0
+                    </div>
+                    <button id="btn-comprar" class="btn-glow bg-cyan-500 text-black px-5 py-3 md:px-8 md:py-4 rounded-full font-black text-sm md:text-lg flex items-center gap-2 shadow-[0_0_20px_rgba(34,211,238,0.3)] hover:shadow-[0_0_40px_rgba(34,211,238,0.6)] whitespace-nowrap">
+                        COMPRAR <i class="ph-bold ph-arrow-right"></i>
+                    </button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Controles Móvil Inferiores -->
+    <div class="md:hidden absolute bottom-4 left-0 w-full flex justify-center gap-6 z-20">
+        <button id="btn-prev" class="p-3 glass-panel rounded-full active:scale-90 transition-transform">
+            <i class="ph-bold ph-caret-left text-xl"></i>
+        </button>
+        <button id="btn-next" class="p-3 bg-cyan-500 text-black rounded-full shadow-[0_0_20px_rgba(34,211,238,0.4)] active:scale-90 transition-transform">
+            <i class="ph-bold ph-caret-right text-xl"></i>
+        </button>
+    </div>
+
+    <script>
+        // --- 1. BASE DE DATOS DE PRODUCTOS Y SVGs ---
+        const products = [
+            {
+                name: "Pioneer GM-D8604",
+                category: "Amplificador 4 Canales",
+                price: "B/. 140",
+                desc: "Potencia extrema en un chasis compacto. Diseño de Clase-FD eficiente, ideal para alimentar todo tu sistema de medios y agudos con claridad cristalina.",
+                specs: ["1200W Max", "4/3/2 Canales", "Clase-FD", "Crossover Integrado"],
+                tech: "GLTF/GLB + KTX2 Textures Sim",
+                color1: 0xff0000, color2: 0x440000,
+                svg: `
+                <svg viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <linearGradient id="pGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#2a2a2a" />
+                            <stop offset="100%" stop-color="#111111" />
+                        </linearGradient>
+                        <linearGradient id="pAcc" x1="0%" y1="0%" x2="100%" y2="0%">
+                            <stop offset="0%" stop-color="#cc0000" />
+                            <stop offset="100%" stop-color="#ff3333" />
+                        </linearGradient>
+                    </defs>
+                    <rect x="20" y="50" width="360" height="200" rx="10" fill="url(#pGrad)" stroke="#444" stroke-width="2" />
+                    <rect x="20" y="140" width="360" height="15" fill="url(#pAcc)" />
+                    <!-- Fins Top -->
+                    <g stroke="#333" stroke-width="5">
+                        ${Array.from({length: 15}).map((_, i) => `<line x1="${30 + i * 24}" y1="50" x2="${30 + i * 24}" y2="130" />`).join('')}
+                    </g>
+                    <!-- Fins Bottom -->
+                    <g stroke="#333" stroke-width="5">
+                        ${Array.from({length: 15}).map((_, i) => `<line x1="${30 + i * 24}" y1="165" x2="${30 + i * 24}" y2="250" />`).join('')}
+                    </g>
+                    <text x="200" y="115" font-family="Arial, sans-serif" font-size="30" font-weight="900" fill="#ffffff" text-anchor="middle" letter-spacing="5">PIONEER</text>
+                    <text x="200" y="195" font-family="Arial, sans-serif" font-size="14" fill="#aaaaaa" text-anchor="middle">GM-D8604 | 4 CHANNEL CLASS-FD</text>
+                </svg>`
+            },
+            {
+                name: "Soundigital 3000.1 EVO",
+                category: "Monoblock Competición",
+                price: "B/. 180",
+                desc: "El gigante brasileño. Si está funcionando al 100%, es la mejor inversión para reventar tus bajos. Eficiencia térmica insuperable y potencia brutal.",
+                specs: ["3000W RMS", "1 Canal (Mono)", "Tecnología EVO", "Ultra Compacto"],
+                tech: "Draco Geometry Compression Sim",
+                color1: 0x00ccff, color2: 0x001144,
+                svg: `
+                <svg viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <linearGradient id="sdGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" stop-color="#1f1f1f" />
+                            <stop offset="50%" stop-color="#2a2a2a" />
+                            <stop offset="100%" stop-color="#151515" />
+                        </linearGradient>
+                    </defs>
+                    <rect x="60" y="40" width="280" height="220" rx="8" fill="url(#sdGrad)" stroke="#555" stroke-width="2" />
+                    <path d="M 60 60 L 340 60 M 60 240 L 340 240" stroke="#cc0000" stroke-width="3" />
+                    <rect x="150" y="80" width="100" height="100" rx="50" fill="#111" stroke="#333" stroke-width="2" />
+                    <text x="200" y="135" font-family="Arial, sans-serif" font-size="38" font-weight="900" fill="#ffffff" text-anchor="middle" font-style="italic">SD</text>
+                    <text x="200" y="160" font-family="Arial, sans-serif" font-size="14" font-weight="bold" fill="#cc0000" text-anchor="middle">SounDigital</text>
+                    <text x="200" y="215" font-family="Arial, sans-serif" font-size="22" font-weight="bold" fill="#fff" text-anchor="middle">3000.1 EVO</text>
+                </svg>`
+            },
+            {
+                name: "Xfire E-6004D",
+                category: "Amplificador 4 Canales",
+                price: "B/. 100",
+                desc: "Excelente relación calidad-precio. Un amplificador versátil que ofrece un sonido limpio y potente para mejorar tu sistema de fábrica o personalizado.",
+                specs: ["600W RMS", "Diseño Metálico", "Clase-D", "High/Low Input"],
+                tech: "WebGPU + WGSL Shaders Pipeline",
+                color1: 0xff6600, color2: 0x221100,
+                svg: `
+                <svg viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <linearGradient id="xfGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#e0e0e0" />
+                            <stop offset="50%" stop-color="#ffffff" />
+                            <stop offset="100%" stop-color="#888888" />
+                        </linearGradient>
+                    </defs>
+                    <polygon points="30,60 370,60 390,240 10,240" fill="url(#xfGrad)" stroke="#666" stroke-width="2" />
+                    <polygon points="50,80 350,80 365,220 35,220" fill="#111" />
+                    <text x="200" y="145" font-family="Impact, sans-serif" font-size="55" fill="#ff4400" text-anchor="middle" transform="skewX(-15)">XFIRE</text>
+                    <text x="200" y="190" font-family="Arial, sans-serif" font-size="20" font-weight="bold" fill="#aaaaaa" text-anchor="middle" letter-spacing="3">E-6004D</text>
+                    <circle cx="100" cy="150" r="12" fill="#333" stroke="#555" />
+                    <circle cx="300" cy="150" r="12" fill="#333" stroke="#555" />
+                </svg>`
+            },
+            {
+                name: "Rockford Fosgate Punch P3",
+                category: "Cajón Doble Subwoofer",
+                price: "B/. 250",
+                desc: "Graves profundos que hacen temblar el pavimento. Dos bestias Punch P3 instaladas en un cajón calculado en MDF para la máxima presión sonora.",
+                specs: ["Doble 12 pulg.", "Conos de Aluminio", "Bobina Doble", "Cajón Porteado"],
+                tech: "Three.js Physics Engine Active",
+                color1: 0xcc0000, color2: 0x110000,
+                svg: `
+                <svg viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="15" y="40" width="370" height="220" fill="#1a1a1a" stroke="#000" stroke-width="8" rx="8" />
+                    <rect x="25" y="50" width="350" height="200" fill="#222" rx="4" />
+                    <!-- Sub 1 -->
+                    <circle cx="115" cy="150" r="75" fill="#111" stroke="#333" stroke-width="6" />
+                    <circle cx="115" cy="150" r="60" fill="#151515" />
+                    <circle cx="115" cy="150" r="25" fill="#222" stroke="#cc0000" stroke-width="2" />
+                    <polygon points="105,145 125,145 115,160" fill="#cc0000" />
+                    <!-- Sub 2 -->
+                    <circle cx="285" cy="150" r="75" fill="#111" stroke="#333" stroke-width="6" />
+                    <circle cx="285" cy="150" r="60" fill="#151515" />
+                    <circle cx="285" cy="150" r="25" fill="#222" stroke="#cc0000" stroke-width="2" />
+                    <polygon points="275,145 295,145 285,160" fill="#cc0000" />
+                    <rect x="175" y="220" width="50" height="15" fill="#050505" rx="2" />
+                </svg>`
+            },
+            {
+                name: "Torre Medios y Tweeters",
+                category: "Voces y Agudos (Open Show)",
+                price: "B/. 80",
+                desc: "Perfecto para 'Open Show'. Torre acústica lista para instalar, garantizando que las voces y los agudos se escuchen a cuadras de distancia.",
+                specs: ["2x Medios 8\"", "2x Tweeters Bala", "Cajón Forrado", "Filtros Incluidos"],
+                tech: "HTML5 Canvas + Spatial Audio",
+                color1: 0x00ff88, color2: 0x002211,
+                svg: `
+                <svg viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="130" y="10" width="140" height="280" fill="#2a1f1a" stroke="#110500" stroke-width="4" rx="5" />
+                    <rect x="140" y="20" width="120" height="260" fill="#111" rx="5" />
+                    <!-- T1 -->
+                    <circle cx="200" cy="50" r="20" fill="#222" stroke="#ccc" stroke-width="3" />
+                    <circle cx="200" cy="50" r="8" fill="#fff" />
+                    <!-- M1 -->
+                    <circle cx="200" cy="120" r="40" fill="#222" stroke="#ff8800" stroke-width="2" />
+                    <circle cx="200" cy="120" r="30" fill="#333" />
+                    <circle cx="200" cy="120" r="10" fill="#111" />
+                    <!-- M2 -->
+                    <circle cx="200" cy="210" r="40" fill="#222" stroke="#ff8800" stroke-width="2" />
+                    <circle cx="200" cy="210" r="30" fill="#333" />
+                    <circle cx="200" cy="210" r="10" fill="#111" />
+                    <!-- T2 -->
+                    <circle cx="200" cy="270" r="15" fill="#222" stroke="#ccc" stroke-width="2" />
+                    <circle cx="200" cy="270" r="5" fill="#fff" />
+                </svg>`
+            }
+        ];
+
+        let currentIndex = 0;
+
+        // --- STREAMING_CHUNK:Lógica de actualización de UI ---
+        const uiCategory = document.getElementById('product-category');
+        const uiName = document.getElementById('product-name');
+        const uiDesc = document.getElementById('product-desc');
+        const uiPrice = document.getElementById('product-price');
+        const uiSpecs = document.getElementById('product-specs');
+        const uiTech = document.getElementById('product-tech');
+        const uiSvg = document.getElementById('svg-container');
+        const infoContainer = document.getElementById('info-container');
+        const navDotsContainer = document.getElementById('nav-dots');
+
+        function updateUI(index) {
+            const p = products[index];
+            
+            // Reiniciar animación CSS
+            infoContainer.classList.remove('product-anim-enter');
+            void infoContainer.offsetWidth; // Trigger reflow
+            infoContainer.classList.add('product-anim-enter');
+
+            // Actualizar Textos
+            uiCategory.textContent = p.category;
+            uiName.textContent = p.name.replace(p.category, '').trim() || p.name;
+            uiDesc.textContent = p.desc;
+            uiPrice.textContent = p.price;
+            uiTech.textContent = p.tech;
+            uiSvg.innerHTML = p.svg;
+
+            // Actualizar Especificaciones
+            uiSpecs.innerHTML = '';
+            p.specs.forEach(spec => {
+                uiSpecs.innerHTML += `
+                    <div class="bg-white/5 border border-white/10 rounded-lg p-2 flex items-center gap-2">
+                        <i class="ph-fill ph-check-circle text-cyan-400"></i>
+                        <span class="text-xs text-white/80 font-medium">${spec}</span>
+                    </div>
+                `;
+            });
+
+            // Actualizar Puntos de Navegación (Desktop)
+            Array.from(navDotsContainer.children).forEach((dot, i) => {
+                if (i === index) {
+                    dot.className = "w-3 h-3 rounded-full transition-all duration-300 bg-cyan-400 scale-150 shadow-[0_0_10px_#22d3ee] cursor-pointer";
+                } else {
+                    dot.className = "w-3 h-3 rounded-full transition-all duration-300 bg-white/20 hover:bg-white/50 cursor-pointer";
+                }
+            });
+
+            // Actualizar Colores del Shader 3D
+            if(window.updateShaderColors) {
+                window.updateShaderColors(p.color1, p.color2);
+            }
+        }
+
+        // Crear Puntos de navegación
+        products.forEach((_, i) => {
+            const dot = document.createElement('button');
+            dot.onclick = () => { currentIndex = i; updateUI(i); };
+            navDotsContainer.appendChild(dot);
+        });
+
+        // Controles Móviles
+        document.getElementById('btn-next').onclick = () => {
+            currentIndex = (currentIndex + 1) % products.length;
+            updateUI(currentIndex);
+        };
+        document.getElementById('btn-prev').onclick = () => {
+            currentIndex = (currentIndex === 0) ? products.length - 1 : currentIndex - 1;
+            updateUI(currentIndex);
+        };
+
+        // --- Novedad: Gestos Táctiles (Swipe) para Móviles ---
+        let touchStartX = 0;
+        let touchEndX = 0;
+
+        document.addEventListener('touchstart', e => {
+            touchStartX = e.changedTouches[0].screenX;
+        }, { passive: true });
+
+        document.addEventListener('touchend', e => {
+            touchEndX = e.changedTouches[0].screenX;
+            handleSwipe();
+        }, { passive: true });
+
+        function handleSwipe() {
+            const swipeThreshold = 50; // Distancia mínima para considerar un swipe
+            if (touchEndX < touchStartX - swipeThreshold) {
+                // Swipe a la izquierda -> Siguiente producto
+                currentIndex = (currentIndex + 1) % products.length;
+                updateUI(currentIndex);
+            }
+            if (touchEndX > touchStartX + swipeThreshold) {
+                // Swipe a la derecha -> Producto anterior
+                currentIndex = (currentIndex === 0) ? products.length - 1 : currentIndex - 1;
+                updateUI(currentIndex);
+            }
+        }
+
+        // Lógica de WhatsApp
+        document.getElementById('btn-comprar').onclick = () => {
+            const p = products[currentIndex];
+            const phoneNumber = "50768669020"; // Código de país + número
+            const message = `¡Hola! Estoy interesado en comprar el producto: ${p.name.replace(p.category, '').trim() || p.name} por el precio de ${p.price}.`;
+            const whatsappUrl = `https://wa.me/${phoneNumber}?text=${encodeURIComponent(message)}`;
+            window.open(whatsappUrl, '_blank');
+        };
+
+        // --- STREAMING_CHUNK:Inicialización Three.js y Shaders GLSL ---
+        const canvas = document.getElementById('webgl-canvas');
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.z = 5;
+
+        // Shader Personalizado (Efecto Onda de Sonido)
+        const vertexShader = `
+            varying vec2 vUv;
+            void main() {
+                vUv = uv;
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+        `;
+        const fragmentShader = `
+            uniform float uTime;
+            uniform vec3 uColor1;
+            uniform vec3 uColor2;
+            varying vec2 vUv;
+
+            void main() {
+                vec2 uv = vUv;
+                // Deformación de ondas basada en tiempo y coordenadas
+                float wave1 = sin(uv.x * 8.0 + uTime * 1.5) * 0.15;
+                float wave2 = cos(uv.y * 6.0 - uTime * 1.0) * 0.15;
+                float dist = length(uv - vec2(0.5, 0.5 + wave1 + wave2));
+                
+                // Efecto de brillo suave
+                float intensity = smoothstep(0.6, 0.0, dist);
+                
+                // Mezcla de colores dinámica
+                vec3 finalColor = mix(uColor1, uColor2, intensity + sin(uTime)*0.2);
+                
+                gl_FragColor = vec4(finalColor, intensity * 0.5);
+            }
+        `;
+
+        const uniforms = {
+            uTime: { value: 0 },
+            uColor1: { value: new THREE.Color(products[0].color1) },
+            uColor2: { value: new THREE.Color(products[0].color2) }
+        };
+
+        const backgroundGeo = new THREE.PlaneGeometry(15, 15, 32, 32);
+        const backgroundMat = new THREE.ShaderMaterial({
+            vertexShader,
+            fragmentShader,
+            uniforms,
+            transparent: true,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+        });
+        const backgroundMesh = new THREE.Mesh(backgroundGeo, backgroundMat);
+        backgroundMesh.position.z = -2;
+        scene.add(backgroundMesh);
+
+        // Geometría flotante decorativa
+        const decorGeo = new THREE.IcosahedronGeometry(1.5, 0);
+        const decorMat = new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true, transparent: true, opacity: 0.1 });
+        const decorMesh = new THREE.Mesh(decorGeo, decorMat);
+        scene.add(decorMesh);
+
+        // Partículas (Sparkles)
+        const particlesGeo = new THREE.BufferGeometry();
+        const particlesCount = 100;
+        const posArray = new Float32Array(particlesCount * 3);
+        for(let i = 0; i < particlesCount * 3; i++) {
+            posArray[i] = (Math.random() - 0.5) * 10;
+        }
+        particlesGeo.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+        const particlesMat = new THREE.PointsMaterial({ size: 0.05, color: 0xffffff, transparent: true, opacity: 0.5 });
+        const particlesMesh = new THREE.Points(particlesGeo, particlesMat);
+        scene.add(particlesMesh);
+
+        // --- STREAMING_CHUNK:Bucle de Animación y Eventos ---
+        window.updateShaderColors = (c1, c2) => {
+            // Animación suave de colores en Three.js
+            const targetColor1 = new THREE.Color(c1);
+            const targetColor2 = new THREE.Color(c2);
+            
+            // Reemplazamos interpolación compleja por asignación directa para estabilidad
+            uniforms.uColor1.value.set(targetColor1);
+            uniforms.uColor2.value.set(targetColor2);
+        };
+
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const elapsedTime = clock.getElapsedTime();
+
+            // Actualizar Shaders
+            uniforms.uTime.value = elapsedTime;
+
+            // Rotar Geometría Flotante
+            decorMesh.rotation.x = elapsedTime * 0.1;
+            decorMesh.rotation.y = elapsedTime * 0.15;
+
+            // Mover Partículas lentamente
+            particlesMesh.rotation.y = elapsedTime * 0.05;
+
+            renderer.render(scene, camera);
+        }
+
+        // Responsive WebGL
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // INICIAR TODO
+        window.onload = () => {
+            updateUI(0); // Cargar primer producto
+            animate();   // Iniciar bucle 3D
+        };
+    </script>
+</body>
+</html>
